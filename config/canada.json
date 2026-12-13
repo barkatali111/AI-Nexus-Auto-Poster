@@ -1,0 +1,7 @@
+{
+  "id": "canada",
+  "name": "canada",
+  "proxy_port": 443,
+  "fake_tls_domain": "www.cloudflare.com",
+  "sponsored_channel": { "enabled": false, "tag": "" }
+}

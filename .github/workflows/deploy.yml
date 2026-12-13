@@ -1,0 +1,17 @@
+name: Deploy KHOSA Proxy
+on:
+  workflow_dispatch:
+    inputs:
+      country:
+        description: 'singapore, usa, canada, or all'
+        required: true
+        default: 'all'
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+      - name: Deploy via SSH
+        run: |
+          echo "Deploying to ${{ github.event.inputs.country }}..."
+          # SSH Action code goes here using GitHub Secrets
