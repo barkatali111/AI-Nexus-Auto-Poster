@@ -1,6 +1,7 @@
-import os, requests, random, feedparser, re
+import os, requests, random, feedparser, re, html
 from datetime import datetime
 from urllib.parse import urlparse
+from bs4 import BeautifulSoup
 
 TG_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
 TG_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
@@ -9,9 +10,29 @@ DEVTO_API_KEY = os.getenv("DEVTO_API_KEY", "").strip()
 CHANNEL_LINK = "https://t.me/AINexusH"
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 
-def strip_html(text):
-    clean = re.compile('<.*?>')
-    return re.sub(clean, '', text).strip()
+def clean_html(raw_html):
+    cleanr = re.compile('<.*?>')
+    cleantext = re.sub(cleanr, '', raw_html)
+    return html.unescape(cleantext).strip()
+
+# NEW: Fetch the actual paragraph from the website
+def get_article_summary(url):
+    try:
+        response = requests.get(url, headers=HEADERS, timeout=7)
+        soup = BeautifulSoup(response.text, 'html.parser')
+        # Try to find the meta description first
+        desc = soup.find('meta', attrs={'name': 'description'}) or soup.find('meta', attrs={'property': 'og:description'})
+        if desc and desc.get('content'):
+            return clean_html(desc.get('content'))
+        
+        # If no meta description, try to get the first few <p> tags
+        paragraphs = soup.find_all('p')
+        text = " ".join([p.get_text() for p in paragraphs[:3]])
+        if len(text) > 50:
+            return clean_html(text)[:400] + "..."
+    except Exception as e:
+        print(f"Scraper Error: {e}")
+    return None
 
 def get_live_post():
     sources = [
@@ -25,18 +46,28 @@ def get_live_post():
         feed = feedparser.parse(url, request_headers=HEADERS)
         if feed.entries:
             entry = random.choice(feed.entries[:5])
-            raw_title = entry.title
+            
+            # Clean Title
+            raw_title = clean_html(entry.title)
             clean_title = re.split(r'\s[-|]\s', raw_title)[0].strip()
             
+            # Dynamic Source
             if hasattr(entry, 'source') and hasattr(entry.source, 'title'):
                 source = entry.source.title
             else:
                 domain = urlparse(entry.link).netloc.lower()
                 source = domain.replace('www.', '').split('.')[0].capitalize()
             
-            summary = ""
-            if hasattr(entry, 'summary'):
-                summary = strip_html(entry.summary)
+            # Get the REAL summary from the article page
+            summary = get_article_summary(entry.link)
+            
+            # If scraper fails, fallback to RSS summary (cleaned)
+            if not summary and hasattr(entry, 'summary'):
+                summary = clean_html(entry.summary)
+                
+            # Final fallback to avoid same title/summary
+            if not summary or summary == clean_title:
+                summary = "Click the link below to read the complete details and access the AI tool."
             
             return {
                 "category": category_name, 
@@ -59,22 +90,15 @@ def get_live_post():
 def post_telegram(data):
     if not TG_TOKEN or not TG_CHAT_ID: return
     
-    # Telegram Post: Complete Details + Actual Tool Link (No channel link)
+    # Limit summary to avoid Telegram limit (4096 chars)
     summary = data.get('summary', '')
-    if len(summary) > 300: 
-        summary = summary[:300] + "..." # Slightly longer details for channel
+    if len(summary) > 500: 
+        summary = summary[:500] + "..."
         
-    post = (
-        f"{data['category']}\n\n"
-        f"📌 **{data['title']}**\n\n"
-    )
+    post = f"{data['category']}\n\n📌 **{data['title']}**\n\n"
     if summary:
         post += f"📝 {summary}\n\n"
-        
-    post += (
-        f"🌐 **Source:** {data['source']}\n"
-        f"🔗 **[Click Here to Read Full Article / Use Tool]({data['link']})**"
-    )
+    post += f"🌐 **Source:** {data['source']}\n🔗 **[Click Here to Read Full Article]({data['link']})**"
     
     try:
         res = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", 
@@ -83,39 +107,9 @@ def post_telegram(data):
     except Exception as e:
         print(f"Telegram Error: {e}")
 
+# Dev.to remains disabled due to previous flag
 def post_devto(data):
-    if not DEVTO_API_KEY: 
-        print("❌ Dev.to Key is missing.")
-        return
-    
-    title = data['title'][:80] 
-    
-    # Dev.to Post: Short teaser + Push to Telegram
-    summary = data.get('summary', '')
-    if len(summary) > 120: 
-        summary = summary[:120] + "..." # Only 1-2 lines for outside platforms
-        
-    body = (
-        f"### {data['title']}\n\n"
-        f"{summary}\n\n"
-        f"---\n"
-        f"🔥 **Want to read the full details and access this AI tool?**\n\n"
-        f"We post complete AI news, tools, and earning methods daily on our Telegram channel.\n\n"
-        f"👉 **[Click Here to Join our Telegram Channel]({CHANNEL_LINK})** and get full access!"
-    )
-    
-    url = "https://dev.to/api/articles"
-    headers = {"api-key": DEVTO_API_KEY, "Content-Type": "application/json"}
-    payload = {"article": {"title": title, "published": True, "body_markdown": body, "tags": ["ai", "technology", "news"]}}
-    
-    try:
-        res = requests.post(url, json=payload, headers=headers)
-        if res.status_code == 201: 
-            print("✅ Dev.to Post Successful!")
-        else:
-            print(f"❌ Dev.to API Error: {res.text}")
-    except Exception as e:
-        print(f"❌ Dev.to Exception: {e}")
+    print("Dev.to posting skipped (Account flagged).")
 
 if __name__ == "__main__":
     print(f"🚀 System Started at {datetime.now()}")
