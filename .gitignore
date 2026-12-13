@@ -1,8 +1,7 @@
-node_modules/
+# Python
+__pycache__/
+*.py[cod]
 .env
-secrets/
-backups/
-*.log
-*.pem
-*.key
+
+# OS
 .DS_Store

@@ -1,15 +1,14 @@
-# KHOSA TELEGRAM PROXY
+# AI Nexus Auto Poster 🤖
 
-**Real Multi‑Country MTProto Proxy Infrastructure**
+An automated Telegram poster system built to run 24/7 for free using GitHub Actions.
 
-A production‑ready, Docker‑based Telegram MTProto proxy deployment for three independent Ubuntu VPS servers — Singapore, United States, and Canada.
+## Features
+- Automatically posts AI tools and earning methods to your Telegram channel every 3 hours.
+- Includes a static landing page (`index.html`) for SEO and traffic generation.
+- Completely free to host using GitHub Actions.
 
-> **What this project is:** A reproducible, GitHub‑managed infrastructure for running the official Telegram MTProxy software with Fake‑TLS, per‑country secrets, automated health checks, and a web dashboard for administration from Termux or a browser.
-
----
-
-## 1. Architecture Overview
-
-The project deploys **three independent MTProto proxies**, one per VPS. No shared secret or configuration is reused across servers.
-
-
+## Setup Instructions
+1. Go to **Settings** > **Secrets and variables** > **Actions**.
+2. Add `TELEGRAM_TOKEN` (Your Bot token from Father).
+3. Add `TELEGRAM_CHAT_ID` (Your channel username, e.g., `@AINexusH`).
+4. Go to **Actions** tab, select "AI Nexus Auto Poster", and click "Run workflow".
