@@ -9,23 +9,9 @@ DEVTO_API_KEY = os.getenv("DEVTO_API_KEY", "").strip()
 CHANNEL_LINK = "https://t.me/AINexusH"
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 
-# 1. Function to clean the messy RSS titles
-def clean_title(raw_title):
-    # Removes things like " - blog.google", " | TechCrunch", etc.
-    cleaned = re.split(r'\s[-|]\s', raw_title)[0]
-    return cleaned.strip()
-
-# 2. Function to detect the source name from the link
-def get_source_name(url):
-    domain = urlparse(url).netloc.lower()
-    if 'google' in domain: return 'Google Blog'
-    if 'openai' in domain: return 'OpenAI'
-    if 'reddit' in domain: return 'Reddit Community'
-    if 'producthunt' in domain: return 'Product Hunt'
-    if 'theverge' in domain: return 'The Verge'
-    if 'techcrunch' in domain: return 'TechCrunch'
-    # Default fallback
-    return domain.replace('www.', '').split('.')[0].capitalize()
+def strip_html(text):
+    clean = re.compile('<.*?>')
+    return re.sub(clean, '', text).strip()
 
 def get_live_post():
     sources = [
@@ -33,15 +19,32 @@ def get_live_post():
         ("🚀 **Google Gemini & AI Updates**", "https://news.google.com/rss/search?q=Google+Gemini+AI+latest+news&hl=en-US&gl=US&ceid=US:en"),
         ("🔥 **Hot AI Tool on Reddit**", "https://www.reddit.com/r/artificial/.rss")
     ]
+    
     category_name, url = random.choice(sources)
     try:
         feed = feedparser.parse(url, request_headers=HEADERS)
         if feed.entries:
             entry = random.choice(feed.entries[:5])
             raw_title = entry.title
-            clean_t = clean_title(raw_title)
-            source = get_source_name(entry.link)
-            return {"category": category_name, "title": clean_t, "link": entry.link, "source": source}
+            clean_title = re.split(r'\s[-|]\s', raw_title)[0].strip()
+            
+            if hasattr(entry, 'source') and hasattr(entry.source, 'title'):
+                source = entry.source.title
+            else:
+                domain = urlparse(entry.link).netloc.lower()
+                source = domain.replace('www.', '').split('.')[0].capitalize()
+            
+            summary = ""
+            if hasattr(entry, 'summary'):
+                summary = strip_html(entry.summary)
+            
+            return {
+                "category": category_name, 
+                "title": clean_title, 
+                "link": entry.link, 
+                "source": source,
+                "summary": summary
+            }
     except Exception as e:
         print(f"Fetch Error: {e}")
     
@@ -49,21 +52,30 @@ def get_live_post():
         "category": "🤖 **Daily AI Tip**",
         "title": "Top 3 AI Tools You Should Use Today",
         "link": "https://t.me/AINexusH",
-        "source": "AI Nexus"
+        "source": "AI Nexus",
+        "summary": "Discover the best AI tools to boost your productivity and start earning online today."
     }
 
 def post_telegram(data):
-    if not TG_TOKEN or not TG_CHAT_ID: 
-        return
+    if not TG_TOKEN or not TG_CHAT_ID: return
     
-    # Beautiful Professional Post Format
+    # Telegram Post: Complete Details + Actual Tool Link (No channel link)
+    summary = data.get('summary', '')
+    if len(summary) > 300: 
+        summary = summary[:300] + "..." # Slightly longer details for channel
+        
     post = (
         f"{data['category']}\n\n"
         f"📌 **{data['title']}**\n\n"
-        f"🌐 **Source:** {data['source']}\n"
-        f"🔗 **[Click Here to Read Full Article]({data['link']})**\n\n"
-        f"👇 Join @AINexusH for daily updates!"
     )
+    if summary:
+        post += f"📝 {summary}\n\n"
+        
+    post += (
+        f"🌐 **Source:** {data['source']}\n"
+        f"🔗 **[Click Here to Read Full Article / Use Tool]({data['link']})**"
+    )
+    
     try:
         res = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", 
                             json={"chat_id": TG_CHAT_ID, "text": post, "parse_mode": "Markdown", "disable_web_page_preview": False})
@@ -77,13 +89,19 @@ def post_devto(data):
         return
     
     title = data['title'][:80] 
+    
+    # Dev.to Post: Short teaser + Push to Telegram
+    summary = data.get('summary', '')
+    if len(summary) > 120: 
+        summary = summary[:120] + "..." # Only 1-2 lines for outside platforms
+        
     body = (
-        f"# {data['title']}\n\n"
-        f"**Category:** {data['category']}\n"
-        f"**Source:** {data['source']}\n\n"
-        f"Read the full story here: [{data['title']}]({data['link']})\n\n"
+        f"### {data['title']}\n\n"
+        f"{summary}\n\n"
         f"---\n"
-        f"*Join our [Telegram Channel]({CHANNEL_LINK}) for daily AI updates!*"
+        f"🔥 **Want to read the full details and access this AI tool?**\n\n"
+        f"We post complete AI news, tools, and earning methods daily on our Telegram channel.\n\n"
+        f"👉 **[Click Here to Join our Telegram Channel]({CHANNEL_LINK})** and get full access!"
     )
     
     url = "https://dev.to/api/articles"
