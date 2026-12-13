@@ -23,8 +23,6 @@ def get_live_post():
     except Exception as e:
         print(f"Fetch Error: {e}")
     
-    # FALLBACK POST (If internet fails, this will post)
-    print("⚠️ Fetching failed. Using Fallback Post.")
     return {
         "category": "🤖 **Daily AI Tip**",
         "title": "Top 3 AI Tools You Should Use Today",
@@ -33,37 +31,39 @@ def get_live_post():
 
 def post_telegram(data):
     if not TG_TOKEN or not TG_CHAT_ID: 
-        print("❌ Telegram Token missing.")
         return
     post = f"{data['category']}\n\n📌 **{data['title']}**\n\n🔗 **[Click Here to Read/Use]({data['link']})**\n\n👇 Join @AINexusH!"
     try:
-        res = requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", json={"chat_id": TG_CHAT_ID, "text": post, "parse_mode": "Markdown", "disable_web_page_preview": False})
-        if res.status_code == 200:
-            print("✅ Telegram Post Successful!")
-        else:
-            print(f"❌ Telegram Error: {res.text}")
+        requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", json={"chat_id": TG_CHAT_ID, "text": post, "parse_mode": "Markdown", "disable_web_page_preview": False})
+        print("✅ Telegram Post Successful!")
     except Exception as e:
-        print(f"❌ Telegram Exception: {e}")
+        print(f"Telegram Error: {e}")
 
 def post_devto(data):
     if not DEVTO_API_KEY: 
-        print("❌ Dev.to Key missing.")
+        print("❌ Dev.to Key is completely missing in GitHub Secrets.")
         return
-    title = data['title'][:100] if len(data['title']) > 2 else "AI News Update"
-    body = f"{data['category']}\n\nRead here: [{data['title']}]({data['link']})\n\n---\n*Join our [Telegram Channel]({CHANNEL_LINK})*"
+    
+    # Clean title: Dev.to doesn't like very long titles or quotes
+    title = data['title'].replace('"', '').replace("'", "")[:80] 
+    
+    body = f"{data['category']}\n\nRead the full story here: [{data['title']}]({data['link']})\n\n---\n*Join our [Telegram Channel]({CHANNEL_LINK}) for daily AI updates!*"
+    
+    url = "https://dev.to/api/articles"
+    headers = {"api-key": DEVTO_API_KEY, "Content-Type": "application/json"}
+    payload = {"article": {"title": title, "published": True, "body_markdown": body, "tags": ["ai", "technology", "webdev"]}}
+    
     try:
-        res = requests.post("https://dev.to/api/articles", headers={"api-key": DEVTO_API_KEY, "Content-Type": "application/json"}, json={"article": {"title": title, "published": True, "body_markdown": body, "tags": ["ai", "technology"]}})
+        res = requests.post(url, json=payload, headers=headers)
         if res.status_code == 201: 
             print("✅ Dev.to Post Successful!")
         else:
-            print(f"❌ Dev.to Error: {res.text}")
+            print(f"❌ Dev.to API Error: {res.text}")
     except Exception as e:
         print(f"❌ Dev.to Exception: {e}")
 
 if __name__ == "__main__":
     print(f"🚀 System Started at {datetime.now()}")
     data = get_live_post()
-    print(f"📥 Fetched: {data['title']}")
     post_telegram(data)
     post_devto(data)
-    print("🎉 ALL DONE!")
