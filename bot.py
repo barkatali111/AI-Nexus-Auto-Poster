@@ -10,9 +10,16 @@ CHANNEL_LINK = "https://t.me/AINexusH"
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 
 def clean_html(raw_html):
+    if not raw_html: return ""
     cleanr = re.compile('<.*?>')
     cleantext = re.sub(cleanr, '', raw_html)
-    return html.unescape(cleantext).strip()
+    # Remove common junk words from RSS feeds (especially Product Hunt)
+    for word in ["Discussion", "Link", "Comments", "Upvote", "Read more", "Read More"]:
+        cleantext = cleantext.replace(word, "")
+    # Remove pipes and excessive whitespace
+    cleantext = cleantext.replace("|", " ")
+    cleantext = re.sub(r'\s+', ' ', cleantext).strip()
+    return html.unescape(cleantext)
 
 def get_article_summary(url):
     try:
@@ -27,26 +34,30 @@ def get_article_summary(url):
         pass
     return None
 
-def format_features(summary, category):
-    # Smartly format the text with emojis
-    sentences = [s.strip() for s in re.split(r'(?<=[.!?]) +', summary) if len(s.strip()) > 15]
-    formatted_text = ""
-    emojis = ["✨", "🚀", "💡", "📌"]
+def format_features(summary, category, tool_name):
+    cleaned = clean_html(summary)
     
-    # Add extracted sentences as features
+    # If summary is too short or missing, use a highly professional fallback
+    if len(cleaned) < 30:
+        if "Video" in category:
+            return "🎥 **Generate high-quality videos from text prompts**\n🎙️ **Add realistic AI voices and avatars**\n⚡ **Lightning-fast rendering**"
+        elif "Image" in category:
+            return "🎨 **Create stunning HD images instantly**\n🖼️ **Advanced AI photo editing**\n✨ **No design skills required**"
+        else:
+            return f"🚀 **Discover what {tool_name} can do for you**\n💡 **Boost your daily productivity**\n⚡ **Free trial available today**"
+            
+    # If text is good, format it nicely
+    sentences = [s.strip() for s in re.split(r'(?<=[.!?]) +', cleaned) if len(s.strip()) > 15]
+    formatted_text = ""
+    emojis = ["✨", "🚀", "💡"]
+    
     for i, sentence in enumerate(sentences[:3]):
         if not sentence.endswith('.'): sentence += '.'
-        formatted_text += f"{emojis[i % len(emojis)]} **{sentence}**\n"
+        formatted_text += f"{emojis[i]} **{sentence}**\n"
         
-    # Add category-specific features if text is too short
-    if len(formatted_text) < 50:
-        if "Video" in category:
-            formatted_text += "🎥 **Create videos from text prompts**\n🎙️ **Add AI voices and avatars**\n"
-        elif "Image" in category:
-            formatted_text += "🖼️ **Generate HD images in seconds**\n🎨 **AI-powered photo editing**\n"
-        else:
-            formatted_text += "⚡ **Automate your daily workflow**\n📈 **Boost your productivity**\n"
-            
+    if not formatted_text:
+        return f"🚀 **Explore the features of {tool_name}**\n💡 **Designed to make your life easier**\n✨ **Try it for free**"
+        
     return formatted_text.strip()
 
 def get_live_post():
@@ -76,9 +87,6 @@ def get_live_post():
             if not summary and hasattr(entry, 'summary'):
                 summary = clean_html(entry.summary)
                 
-            if not summary or summary == clean_title or len(summary) < 20:
-                summary = "This powerful AI tool is designed to make your life easier by generating high-quality content instantly."
-            
             return {
                 "category": category_name, 
                 "title": clean_title, 
@@ -91,7 +99,7 @@ def get_live_post():
     
     return {
         "category": "🚀 **New AI Tool Launch**",
-        "title": "Top 5 Free AI Tools of 2027",
+        "title": "Top Free AI Tools of 2027",
         "link": "https://t.me/AINexusH",
         "source": "AI Nexus",
         "summary": "Discover the best new AI tools for video generation, image creation, and text automation."
@@ -100,8 +108,8 @@ def get_live_post():
 def post_telegram(data):
     if not TG_TOKEN or not TG_CHAT_ID: return
     
-    # Format the summary into bulleted features with emojis
-    features_text = format_features(data.get('summary', ''), data['category'])
+    # Now features text is guaranteed to be clean and beautiful
+    features_text = format_features(data.get('summary', ''), data['category'], data['title'])
     
     post = (
         f"{data['category']}\n\n"
