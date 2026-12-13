@@ -1,13 +1,12 @@
 import os, requests, random, feedparser
 from datetime import datetime
 
-TG_TOKEN = os.getenv("TELEGRAM_TOKEN")
-TG_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
+TG_TOKEN = os.getenv("TELEGRAM_TOKEN", "").strip()
+TG_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID", "").strip()
 
 CHANNEL_LINK = "https://t.me/AINexusH"
 HEADERS = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'}
 
-# 1. VIRAL AUTO-REPLY FUNCTION (Replies to /start)
 def reply_to_users():
     if not TG_TOKEN: return
     print("🤖 Checking for new user messages...")
@@ -24,17 +23,13 @@ def reply_to_users():
 
                 if text == "/start":
                     reply_text = f"🎁 Welcome to AI Nexus!\n\nTo get your **50 Free AI Tools**, please join our official channel first:\n\n👇 **Click here to Join:** {CHANNEL_LINK}\n\nAfter joining, send /start again to get your reward!"
-                    
                     send_url = f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage"
                     requests.post(send_url, json={"chat_id": chat_id, "text": reply_text, "parse_mode": "Markdown"})
                     print(f"✅ Replied to user {chat_id}")
-                    
-                    # Mark update as read
                     requests.get(f"https://api.telegram.org/bot{TG_TOKEN}/getUpdates?offset={update_id + 1}")
     except Exception as e:
         print(f"Reply Error: {e}")
 
-# 2. FETCH NEWS FUNCTION
 def get_live_post():
     sources = [
         ("🤖 **OpenAI & ChatGPT News**", "https://news.google.com/rss/search?q=OpenAI+OR+ChatGPT+latest+update&hl=en-US&gl=US&ceid=US:en"),
@@ -57,11 +52,14 @@ def get_live_post():
     except Exception:
         return None
 
-# 3. POSTING FUNCTIONS
 def post_telegram(data):
     if not TG_TOKEN or not TG_CHAT_ID: return
     post = f"{data['category']}\n\n📌 **{data['title']}**\n\n🔗 **[Click Here to Read/Use]({data['link']})**\n\n💬 *What do you think about this update? Share your thoughts below!* 👇"
-    requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", json={"chat_id": TG_CHAT_ID, "text": post, "parse_mode": "Markdown", "disable_web_page_preview": False})
+    try:
+        requests.post(f"https://api.telegram.org/bot{TG_TOKEN}/sendMessage", json={"chat_id": TG_CHAT_ID, "text": post, "parse_mode": "Markdown", "disable_web_page_preview": False})
+        print("✅ Telegram Post Successful")
+    except Exception as e:
+        print(f"Telegram Post Error: {e}")
 
 def post_telegraph(data):
     try:
@@ -75,22 +73,21 @@ def post_telegraph(data):
             {"tag": "p", "children": [{"tag": "a", "attrs": {"href": CHANNEL_LINK}, "children": ["Join our Telegram for daily AI updates!"]}]}
         ]
         requests.post("https://api.telegra.ph/createPage", data={"access_token": token, "title": data['title'][:256], "author_name": "AI Nexus", "content": content, "return_content": False})
-    except Exception: pass
+        print("✅ Telegraph Post Successful")
+    except Exception as e:
+        print(f"Telegraph Post Error: {e}")
 
 def ping_search_engines(data):
     try:
         encoded_url = requests.utils.quote(data['link'])
         requests.get(f"https://www.google.com/ping?sitemap={encoded_url}", headers=HEADERS)
-    except Exception: pass
+        print("✅ Search Engines Pinged")
+    except Exception as e:
+        print(f"Ping Error: {e}")
 
-# ---------------- MAIN ENGINE ----------------
 if __name__ == "__main__":
     print(f"🚀 System Started at {datetime.now()}")
-    
-    # Check messages & reply
     reply_to_users()
-    
-    # Post live news
     data = get_live_post()
     if data:
         print(f"📥 Posting: {data['title']}")
