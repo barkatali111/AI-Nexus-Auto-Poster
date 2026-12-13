@@ -1,7 +1,0 @@
-{
-  "countries": [
-    {"id": "singapore", "name": "Singapore", "flag": "🇸🇬"},
-    {"id": "usa", "name": "United States", "flag": "🇺🇸"},
-    {"id": "canada", "name": "Canada", "flag": "🇨🇦"}
-  ]
-}
